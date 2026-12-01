@@ -33,7 +33,7 @@ class BuildConfig(CommonConfig):
         build_parser.add_argument(
             '--build-id',
             type=str,
-            help='SHA256 hash of an RPM package',
+            help='ID of a build in the AlmaLinux Build System',
             required=True,
         )
 

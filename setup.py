@@ -29,9 +29,10 @@ setup(
     author="Stepan Oksanichenko",
     author_email="soksanichenko@almalinux.org",
     description="AlmaLinux OS SBOM data management utility.",
-    url="https://git.almalinux.org/almalinux/alma-sbom",
+    url="https://github.com/AlmaLinux/alma-sbom",
     project_urls={
-        "Bug Tracker": "https://git.almalinux.org/almalinux/alma-sbom/issues",
+        "Bug Tracker": "https://github.com/AlmaLinux/alma-sbom/issues",
+        "Documentation": "https://wiki.almalinux.org/documentation/sbom-guide.html",
     },
     classifiers=[
         "Programming Language :: Python :: 3",

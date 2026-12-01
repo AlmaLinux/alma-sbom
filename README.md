@@ -1,88 +1,109 @@
 # AlmaLinux SBOM data management utilities
 
-These utilities consist in:
-* __AlmaLinux SBOM CLI__: This utility is used to create SBOM records for artifacts created with the [AlmaLinux Build System](https://github.com/AlmaLinux/build-system). It generates SBOM records for Builds and Packages.
-* __AlmaLinux Git Notarization Tool__: This utility allows to manually notarize [AlmaLinux git sources](https://git.almalinux.org) using the [ImmudbWrapper](https://github.com/AlmaLinux/immudb-wrapper).
+These utilities consist of:
+* __AlmaLinux SBOM CLI__ (`alma-sbom`): creates SBOM records for artifacts produced by the [AlmaLinux Build System](https://github.com/AlmaLinux/build-system). It generates SBOMs for builds, individual RPM packages, and installer ISO images.
+* __AlmaLinux Git Notarization Tool__ (`git_notarize.py`): allows AlmaLinux developers to manually notarize [AlmaLinux git sources](https://git.almalinux.org) using the [ImmudbWrapper](https://github.com/AlmaLinux/immudb-wrapper).
+
+For a step-by-step walkthrough with example output, see the [AlmaLinux SBOM User Guide](https://wiki.almalinux.org/documentation/sbom-guide.html).
 
 ## Requirements
 
-* python >= 3.9
-* requests >= 2.20.0
-* dataclasses >= 0.8
-* cyclonedx-python-lib >= 2.7.1
-* packageurl-python >= 0.10.3
-* GitPython == 3.1.29
-* immudb_wrapper >= 0.1.4
-* rpm >= 4.14 (or rpm == 0.3.1 in venv)
+* Python >= 3.9
+* The `rpm` Python bindings from your system (`python3-rpm`, installed by default on AlmaLinux). Inside a virtual environment, the [rpm](https://pypi.org/project/rpm/) shim package is installed instead and loads the system bindings.
+* An internet connection to reach the AlmaLinux Build System and the AlmaLinux immudb instance
 
-## Getting started
-
-1. Create a Python Virtual Environment: `python3.9 -m venv env`
-2. Activate the Virtual Environment: `source env/bin/activate`
-3. Install dependencies: `pip install .`
+All other dependencies are installed automatically; see [setup.py](setup.py) for the full list.
 
 ## Getting started with pipx - easier way
 
-[pipx](https://pipx.pypa.io/stable/) is a tool to install and run python applications in isolated environments.
-With pipx you can install python-based command line tools easier, such as alma-sbom.
-The pipx package is released in [Fedora EPEL](https://docs.fedoraproject.org/en-US/epel/), so you can install it easily in AlmaLinux by running `dnf install pipx`.
+[pipx](https://pipx.pypa.io/stable/) is a tool to install and run Python applications in isolated environments.
+The pipx package is released in [Fedora EPEL](https://docs.fedoraproject.org/en-US/epel/), so you can install it on AlmaLinux by running `dnf install epel-release` and then `dnf install pipx`.
 
 To install alma-sbom with pipx you can either:
+* Install alma-sbom directly from GitHub: `pipx install git+https://github.com/AlmaLinux/alma-sbom.git`
 * Clone the alma-sbom git repository and run `pipx install .` inside the cloned repository.
-* Install alma-sbom directly using the github link by running `pipx install git+https://github.com/AlmaLinux/alma-sbom.git`
+
+## Getting started with a virtual environment
+
+1. Clone the repository: `git clone https://github.com/AlmaLinux/alma-sbom.git && cd alma-sbom`
+2. Create a Python virtual environment: `python3 -m venv env`
+3. Activate the virtual environment: `source env/bin/activate`
+4. Install alma-sbom and its dependencies: `pip install .`
+
+Either way, you get the `alma-sbom` command. Run `alma-sbom --help` to check the installation.
 
 ## Using the AlmaLinux SBOM CLI
 
-The AlmaLinux SBOM CLI named __alma-sbom__ is provided as command line tool installed on your system or on your virtual environment(if you follow Getting Started).
-It has two subcommands. You can get two different types of SBOMs(Build and Package) by using these subcommands appropriately.
+```
+alma-sbom [global options] {build,package,iso} [subcommand options]
+```
 
-You can use the following arguments for alma-sbom command:
+There are three subcommands, one for each kind of artifact:
+
+| Subcommand | SBOM for | Required input |
+|------------|----------|----------------|
+| `build`    | A build in the AlmaLinux Build System, with every package it produced | `--build-id` |
+| `package`  | A single RPM package | `--rpm-package-hash` or `--rpm-package` |
+| `iso`      | An AlmaLinux installer ISO image, with every RPM package on it | `--iso-image` |
+
+> [!IMPORTANT]
+> Global options must be given __before__ the subcommand. For example, `alma-sbom --file-format cyclonedx-json build --build-id 4372` works, but `alma-sbom build --build-id 4372 --file-format cyclonedx-json` fails with `unrecognized arguments`.
+
+### Global options
+
 * __output-file__: The file you want to save the generated SBOM to. If not provided, the resulting SBOM is printed to stdout
-* __file-format__: The SBOM type and file format you want to generate. Either CycloneDX or SPDX. The available file formats vary depending on the SBOM format. Currently, we support the following combinations: {spdx-json,spdx-xml,spdx-yaml,spdx-tagvalue,spdx-rdf,cyclonedx-json,cyclonedx-xml}
+* __file-format__: The SBOM standard and file format you want to generate. The default is `spdx-json`. Supported combinations:
+
+  | SBOM standard | Values |
+  |---------------|--------|
+  | SPDX 2.3      | `spdx-json`, `spdx-xml`, `spdx-yaml`, `spdx-tagvalue`, `spdx-rdf` |
+  | CycloneDX 1.6 | `cyclonedx-json`, `cyclonedx-xml` |
+
 * __albs-url__: The URL of the AlmaLinux Build System, if different from the production one, _https://build.almalinux.org_
-* __immudb-username__: The immudb username, could be provided either by setting the environmental variable or by using this option, by default uses value from ImmudbWrapper module
-* __immudb-password__: The immudb password, could be provided either by setting the environmental variable or by using this option, by default uses value from ImmudbWrapper module
-* __immudb-database__: The immudb database name, could be provided either by setting the environmental variable or by using this option, by default uses value from ImmudbWrapper module
-* __immudb-address__: The immudb host address, could be provided either by setting the environmental variable or by using this option, by default uses value from ImmudbWrapper module 
-* __immudb-public-key-file__: (Optional) Path of the public key to use for authenticating requests, must be provided either by setting the environmental variable or by using this option
-* __verbose__ or __debug__: You can get verbose or debug output
+* __immudb-username__, __immudb-password__, __immudb-database__, __immudb-address__: Connection settings for immudb. They can also be set with the `IMMUDB_USERNAME`, `IMMUDB_PASSWORD`, `IMMUDB_DATABASE` and `IMMUDB_ADDRESS` environment variables. By default, the public read-only credentials and the AlmaLinux immudb instance from the ImmudbWrapper module are used, so you normally don't need to set them
+* __immudb-public-key-file__: (Optional) Path of the public key to use for authenticating requests. Can also be set with the `IMMUDB_PUBLIC_KEY_FILE` environment variable
+* __verbose__ or __debug__: Print verbose or debug output
 
 ### Creating the SBOM of a Build
 
 You can get the SBOM of a Build using the __build__ subcommand, and providing the following argument:
-* __build-id__: The Build id you want to generate the SBOM for
+* __build-id__: The ID of the build in the AlmaLinux Build System, as shown in the build URL, e.g. `https://build.almalinux.org/build/4372`
 
-Note that you have to provide the _build-id_ argument
-
-Example to make SBOM of a Build with build-id option in cyclonedx-json format:
+Example to make SBOM of a Build in cyclonedx-json format:
 `$ alma-sbom --file-format cyclonedx-json build --build-id 4372`
 
-### Creating the SBOM of a Package in other formats
+### Creating the SBOM of a Package
 
-You can get the SBOM of a Package using the __package__ subcommand, and providing the following argument:
-* __rpm-package-hash__: The Immudb hash of the package you want to generate the SBOM for
-* __rpm-package__: The path to RPM package you want to generate the SBOM for
+You can get the SBOM of a Package using the __package__ subcommand, and providing exactly one of the following arguments:
+* __rpm-package-hash__: The immudb hash of the package. This is the SHA-256 checksum of the `.rpm` file, so you can get it from the build details page in the AlmaLinux Build System or by running `sha256sum` on the package file
+* __rpm-package__: The path to a local RPM package file
 
-Note that you have to either provide the _rpm-package-hash_ or the _rpm-package_ argument
+When using __rpm-package__, the package file's hash is looked up in immudb and the result is merged with the metadata from the RPM header. If the package is not found in immudb (for example, it was not built by the AlmaLinux Build System), a warning is printed and the SBOM is generated from the RPM header only.
 
 Example to make SBOM of a Package with rpm-package-hash option in cyclonedx-xml format with verbose output:
 `$ alma-sbom --verbose --file-format cyclonedx-xml package --rpm-package-hash b00d871e204ca8cbcae72c37c53ab984fdadc3846c91fb35c315335adfe0699b`
 
 Example to make SBOM of a Package with rpm-package option in spdx-yaml format with debug output:
-`$ alma-sbom --debug --file-format spdx-yaml package --rpm-package /path/to/package`
+`$ alma-sbom --debug --file-format spdx-yaml package --rpm-package /path/to/package.rpm`
 
-### Creating the SBOM of an ISO image in the default format (`SPDX-json`)
+### Creating the SBOM of an ISO image
 
 You can get the SBOM of an ISO image using the __iso__ subcommand, and providing the following argument:
-* __iso-image__: Path to the `AlmaLinux installer ISO image` that you want to generate the SBOM for
+* __iso-image__: Path to the AlmaLinux installer ISO image that you want to generate the SBOM for
 
+Every RPM package on the image is read and, like with __rpm-package__, enriched with immudb data when available. Large images such as the DVD contain thousands of packages, so this can take a while; use __debug__ to see progress.
 
-Example to make an SBOM of an ISO image in the default format (`SPDX-json`):
-`$ alma-sbom iso --iso-image /path/to/isoimage`
+Example to make an SBOM of an ISO image in the default format (`spdx-json`):
+`$ alma-sbom --output-file iso.spdx.json iso --iso-image /path/to/isoimage`
+
+### Troubleshooting
+
+* `Error opening RPM package: public key not available` with __rpm-package__ or __iso__: the system `rpm` library verifies package signatures and the AlmaLinux GPG key is not imported. Import it, e.g. `sudo rpm --import https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-9`, or compute the hash with `sha256sum` and use __rpm-package-hash__ instead.
+* `Failed to get data from immudb for hash value: ...` with __rpm-package-hash__: the hash is not a notarized package hash. Make sure you are using the 64-character SHA-256 hash of the package, not a git commit hash.
 
 ## Using the AlmaLinux Git Notarization Tool
 
-When importing git sources from CentOS, these are notarizared using Immudb, however, there are corner cases where these sources can't be notarized.
+When importing git sources from CentOS, these are notarized using Immudb, however, there are corner cases where these sources can't be notarized.
 For this reason, this tool has been created in order to allow AlmaLinux developers to manually notarize AlmaLinux sources that couldn't be notarized at import time.
 
 To summarize what the tool does:
@@ -96,7 +117,7 @@ The AlmaLinux Git Notarization Tool accepts the following arguments:
 * __immudb-username__: The immudb username, must be provided either by setting the environmental variable or by using this option to notarize sources
 * __immudb-password__: The immudb password, must be provided either by setting the environmental variable or by using this option to notarize sources
 * __immudb-database__: The immudb database name, could be provided either by setting the environmental variable or by using this option, by default uses value from ImmudbWrapper module
-* __immudb-address__: The immudb host address, could be provided either by setting the environmental variable or by using this option, by default uses value from ImmudbWrapper module 
+* __immudb-address__: The immudb host address, could be provided either by setting the environmental variable or by using this option, by default uses value from ImmudbWrapper module
 * __immudb-public-key-file__: (Optional) Path of the public key to use for authenticating requests, must be provided either by setting the environmental variable or by using this option
 * __local-git-repo__: The path to a local AlmaLinux git source repository. If not provided, uses the current working directory
 * __notarize-without-upstream-hash__: Use this option if you want to force the notarization of an AlmaLinux commit even when there's no matched upstream tag
@@ -117,3 +138,5 @@ Do you want to contribute with source code?
 2. Create a new feature branch
 3. Write your change
 4. Submit a pull request
+
+To run the tests, install the development dependencies with `pip install -e .[dev]` and run `pytest tests/pytest/`.
