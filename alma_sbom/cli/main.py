@@ -27,7 +27,13 @@ class Main:
 
     @staticmethod
     def create_parser() -> argparse.ArgumentParser:
-        parser = argparse.ArgumentParser(description='alma-sbom')
+        parser = argparse.ArgumentParser(
+            description=(
+                'Generate SBOMs for AlmaLinux builds, RPM packages and '
+                'installer ISO images. Global options must be given '
+                'before the subcommand.'
+            ),
+        )
         add_config_arguments(parser)
         add_logging_arguments(parser)
         return parser

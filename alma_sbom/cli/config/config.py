@@ -104,7 +104,7 @@ class CommonConfig:
             type=str,
             help=(
                 'Full path to an output file with SBOM. Output will be '
-                'to stdout if the parameter is absent or emtpy'
+                'to stdout if the parameter is absent or empty'
             ),
             required=False,
             default=cls.DEF_OUTPUT,
@@ -114,7 +114,7 @@ class CommonConfig:
             default=cls.DEF_SBOM_TYPE_STR,
             choices=SbomType.choices(),
             type=str,
-            help='Generate SBOM in one of format mode (default: %(default)s)',
+            help='SBOM standard and file format to generate (default: %(default)s)',
         )
 
     @classmethod

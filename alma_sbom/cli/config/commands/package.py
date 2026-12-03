@@ -44,11 +44,11 @@ class PackageConfig(CommonConfig):
         object_id_group.add_argument(
             '--rpm-package-hash',
             type=str,
-            help='SHA256 hash of an RPM package',
+            help='immudb hash (SHA256 checksum) of an RPM package',
         )
         object_id_group.add_argument(
             '--rpm-package',
             type=str,
-            help='path to an RPM package',
+            help='Path to a local RPM package file',
         )
 
