@@ -8,8 +8,9 @@ For a step-by-step walkthrough with example output, see the [AlmaLinux SBOM User
 
 ## Requirements
 
+* Linux with RPM's Python bindings (`python3-rpm`). AlmaLinux installs them by default; on other distributions, install `python3-rpm` first. Every subcommand uses them, and the __iso__ subcommand also relies on Linux-only features (`memfd_create`, `/proc`), so macOS and Windows are not supported. Inside a virtual environment, the [rpm](https://pypi.org/project/rpm/) shim package is installed and loads the system bindings.
 * Python >= 3.9
-* The `rpm` Python bindings from your system (`python3-rpm`, installed by default on AlmaLinux). Inside a virtual environment, the [rpm](https://pypi.org/project/rpm/) shim package is installed instead and loads the system bindings.
+* `git`, since alma-sbom and its `immudb_wrapper` dependency are installed from GitHub
 * An internet connection to reach the AlmaLinux Build System and the AlmaLinux immudb instance
 
 All other dependencies are installed automatically; see [setup.py](setup.py) for the full list.
@@ -75,7 +76,7 @@ Example to make SBOM of a Build in cyclonedx-json format:
 ### Creating the SBOM of a Package
 
 You can get the SBOM of a Package using the __package__ subcommand, and providing exactly one of the following arguments:
-* __rpm-package-hash__: The immudb hash of the package. This is the SHA-256 checksum of the `.rpm` file, so you can get it from the build details page in the AlmaLinux Build System or by running `sha256sum` on the package file
+* __rpm-package-hash__: The immudb hash of the package. This is the SHA-256 checksum of the `.rpm` file, so you can get it from the build details page in the AlmaLinux Build System or with `sha256sum package.rpm | cut -d' ' -f1`
 * __rpm-package__: The path to a local RPM package file
 
 When using __rpm-package__, the package file's hash is looked up in immudb and the result is merged with the metadata from the RPM header. If the package is not found in immudb (for example, it was not built by the AlmaLinux Build System), a warning is printed and the SBOM is generated from the RPM header only.
@@ -89,7 +90,7 @@ Example to make SBOM of a Package with rpm-package option in spdx-yaml format wi
 ### Creating the SBOM of an ISO image
 
 You can get the SBOM of an ISO image using the __iso__ subcommand, and providing the following argument:
-* __iso-image__: Path to the AlmaLinux installer ISO image that you want to generate the SBOM for
+* __iso-image__: Path to the AlmaLinux DVD or Minimal installer ISO image that you want to generate the SBOM for. Boot images aren't supported, since they don't contain packages, and ISO images of other distributions are rejected
 
 Every RPM package on the image is read and, like with __rpm-package__, enriched with immudb data when available. Large images such as the DVD contain thousands of packages, so this can take a while; use __debug__ to see progress.
 
@@ -98,7 +99,7 @@ Example to make an SBOM of an ISO image in the default format (`spdx-json`):
 
 ### Troubleshooting
 
-* `Error opening RPM package: public key not available` with __rpm-package__ or __iso__: the system `rpm` library verifies package signatures and the AlmaLinux GPG key is not imported. Import it, e.g. `sudo rpm --import https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-9`, or compute the hash with `sha256sum` and use __rpm-package-hash__ instead.
+* `Error opening RPM package: public key not available` with __rpm-package__ or __iso__: the system `rpm` library verifies package signatures and the AlmaLinux GPG key for that package's major version isn't imported. This can happen on non-AlmaLinux hosts or when checking packages from a different major version than the host. Import the matching key, `sudo rpm --import https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-<major version>` (`8`, `9` or `10`), or get the hash with `sha256sum package.rpm | cut -d' ' -f1` and use __rpm-package-hash__ instead.
 * `Failed to get data from immudb for hash value: ...` with __rpm-package-hash__: the hash is not a notarized package hash. Make sure you are using the 64-character SHA-256 hash of the package, not a git commit hash.
 
 ## Using the AlmaLinux Git Notarization Tool
